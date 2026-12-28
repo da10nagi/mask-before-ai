@@ -8,8 +8,16 @@ export type MaskEntry = {
 
 export function maskText(text: string, entries: MaskEntry[]): string {
     let maskedText = text;
-    for (const entry of entries){
+    const sortedEntries = sortEntries(entries);
+    for (const entry of sortedEntries){
         maskedText = maskedText.replaceAll(entry.original, entry.placeholder);
     }
     return maskedText;
+}
+
+export function sortEntries(entries: MaskEntry[]): MaskEntry[] {
+    const sortedEntries = [...entries].sort(
+        (a, b) => b.original.length - a.original.length
+    );
+    return sortedEntries;
 }
