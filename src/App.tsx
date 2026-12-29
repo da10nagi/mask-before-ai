@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "./components/Button";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { EntryList } from "./components/EntryList";
+import { LangSwitch } from "./components/LangSwitch";
 import { OriginalText } from "./components/OriginalText";
 import { StepSwitch, type Phase } from "./components/StepSwitch";
+import { getInitialLang, saveLang } from "./lib/lang";
 import {
   isCrossing,
   maskText,
@@ -11,26 +13,37 @@ import {
   type MaskEntry,
   type MaskType,
 } from "./lib/mask";
+import { messages, type Lang } from "./lib/messages";
 
-const TYPE_LABELS: Record<MaskType, string> = {
-  PERSON: "人名",
-  PHONE: "電話",
-  EMAIL: "メール",
-  ADDRESS: "住所",
-  OTHER: "その他",
-};
-const MASK_TYPES = Object.keys(TYPE_LABELS) as MaskType[];
+const MASK_TYPES: MaskType[] = ["PERSON", "PHONE", "EMAIL", "ADDRESS", "OTHER"];
+
+// 追加できなかった理由。表示中に言語を切り替えても追従するよう、文言ではなく種類で持つ
+type Rejection = { original: string } & (
+  | { reason: "registered"; placeholder: string }
+  | { reason: "crossing" }
+);
 
 export default function App() {
+  const [lang, setLang] = useState<Lang>(getInitialLang);
+  const t = messages[lang];
   const [phase, setPhase] = useState<Phase>("input");
   const [text, setText] = useState("");
   const [selectedText, setSelectedText] = useState("");
   const [entries, setEntries] = useState<MaskEntry[]>([]);
   const [copyStatus, setCopyStatus] = useState<"ok" | "error" | null>(null);
   // 追加できなかった文字列とその理由。別の文字を選んだら表示しない
-  const [rejection, setRejection] = useState<{ original: string; reason: string } | null>(null);
+  const [rejection, setRejection] = useState<Rejection | null>(null);
   const [isConfirmingReset, setIsConfirmingReset] = useState(false);
   const maskedText = maskText(text, entries);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  function changeLang(nextLang: Lang) {
+    setLang(nextLang);
+    saveLang(nextLang);
+  }
 
   // 画面を移動する。選択中の文字とコピー結果の表示は持ち越さない
   function goTo(nextPhase: Phase) {
@@ -47,11 +60,15 @@ export default function App() {
     }
     const registered = entries.find((entry) => entry.original === selectedText);
     if (registered) {
-      setRejection({ original: selectedText, reason: `${registered.placeholder} として登録済みです` });
+      setRejection({
+        original: selectedText,
+        reason: "registered",
+        placeholder: registered.placeholder,
+      });
       return;
     }
     if (entries.some((entry) => isCrossing(text, entry.original, selectedText))) {
-      setRejection({ original: selectedText, reason: "すでにマスク済みの部分と一部だけ重なっています" });
+      setRejection({ original: selectedText, reason: "crossing" });
       return;
     }
     // 件数で数えると、途中を削除した後に番号が重複するので、残っている最大の番号の次にする
@@ -112,31 +129,36 @@ export default function App() {
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-col gap-5 px-4 py-6">
-      <h1 className="text-center text-xl tracking-[0.3em]">Veil</h1>
-      <StepSwitch phase={phase} onBack={goTo} />
+      <header className="relative flex items-center justify-center">
+        <h1 className="text-xl tracking-[0.3em]">Veil</h1>
+        <div className="absolute right-0">
+          <LangSwitch lang={lang} label={t.langSwitchLabel} onChange={changeLang} />
+        </div>
+      </header>
+      <StepSwitch phase={phase} label={t.stepsLabel} stepLabels={t.steps} onBack={goTo} />
 
       {phase === "input" && (
         <section className="flex flex-col gap-3">
-          <p className="text-sm text-gray-600">AIに送りたい文章を貼って、固定してください。</p>
-          <label htmlFor="original-text" className="text-sm font-bold">原文</label>
+          <p className="text-sm text-gray-600">{t.inputGuide}</p>
+          <label htmlFor="original-text" className="text-sm font-bold">{t.original}</label>
           <textarea
             id="original-text"
             className="w-full rounded-lg border-2 border-gray-300 p-3 outline-none focus:border-black"
             value={text}
             onChange={(event) => setText(event.target.value)}
-            placeholder="AIに送りたい文章を貼ってください"
+            placeholder={t.inputPlaceholder}
             rows={10}
           />
           <div className="flex justify-end">
-            <Button variant="primary" onClick={handleLock} disabled={!text.trim()}>文章を固定する</Button>
+            <Button variant="primary" onClick={handleLock} disabled={!text.trim()}>{t.lock}</Button>
           </div>
         </section>
       )}
 
       {phase === "select" && (
         <section className="flex flex-col gap-3">
-          <p className="text-sm text-gray-600">隠したい文字を原文から選択して、種類を押してください。</p>
-          <h2 id="locked-text-label" className="text-sm font-bold">原文</h2>
+          <p className="text-sm text-gray-600">{t.selectGuide}</p>
+          <h2 id="locked-text-label" className="text-sm font-bold">{t.original}</h2>
           <OriginalText
             text={text}
             entries={entries}
@@ -148,7 +170,7 @@ export default function App() {
               selectedText ? "border-black bg-gray-100" : "border-gray-300 text-gray-600"
             }`}
           >
-            選択中: {selectedText ? <strong>{selectedText}</strong> : "なし"}
+            {t.selected} {selectedText ? <strong>{selectedText}</strong> : t.nothingSelected}
           </p>
           <div className="flex flex-wrap gap-2">
             {MASK_TYPES.map((type) => (
@@ -159,31 +181,33 @@ export default function App() {
                 onClick={() => addEntry(type)}
                 disabled={!selectedText}
               >
-                {TYPE_LABELS[type]}
+                {t.types[type]}
               </Button>
             ))}
           </div>
           <p role="status" className="text-sm font-bold">
             {rejection?.original === selectedText && (
               <span className="block border-l-4 border-black bg-gray-100 px-3 py-2">
-                {rejection.reason}
+                {rejection.reason === "registered"
+                  ? t.alreadyRegistered(rejection.placeholder)
+                  : t.crossing}
               </span>
             )}
           </p>
-          <h2 className="text-sm font-bold">対応表</h2>
-          <EntryList entries={entries} typeLabels={TYPE_LABELS} onRemove={removeEntry} />
-          <h2 className="mt-2 text-sm font-bold">マスク後（プレビュー）</h2>
+          <h2 className="text-sm font-bold">{t.entries}</h2>
+          <EntryList entries={entries} t={t} onRemove={removeEntry} />
+          <h2 className="mt-2 text-sm font-bold">{t.preview}</h2>
           <div
             tabIndex={0}
             role="region"
-            aria-label="マスク後のプレビュー"
+            aria-label={t.previewLabel}
             className="max-h-28 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-gray-300 p-3 text-sm leading-relaxed"
           >
             {renderPreview()}
           </div>
           <div className="flex justify-between gap-2">
-            <Button onClick={() => goTo("input")}>編集に戻る</Button>
-            <Button variant="primary" onClick={() => goTo("result")}>完了</Button>
+            <Button onClick={() => goTo("input")}>{t.backToInput}</Button>
+            <Button variant="primary" onClick={() => goTo("result")}>{t.done}</Button>
           </div>
         </section>
       )}
@@ -192,10 +216,10 @@ export default function App() {
         <section className="flex flex-col gap-3">
           <p className="text-sm text-gray-600">
             {maskedText === text
-              ? "まだ何もマスクされていません。原文のまま表示しています。"
-              : "内容を確認し、コピーしてAIに渡してください。"}
+              ? t.nothingMasked
+              : t.resultGuide}
           </p>
-          <label htmlFor="masked-text" className="text-sm font-bold">マスク後</label>
+          <label htmlFor="masked-text" className="text-sm font-bold">{t.masked}</label>
           <textarea
             id="masked-text"
             className="w-full rounded-lg border-2 border-black p-3 outline-none"
@@ -204,21 +228,22 @@ export default function App() {
             rows={14}
           />
           <div className="flex items-center gap-3">
-            <Button variant="primary" onClick={handleCopy}>コピー</Button>
+            <Button variant="primary" onClick={handleCopy}>{t.copy}</Button>
             <p role="status" className="text-sm">
-              {copyStatus === "ok" && "コピーしました"}
-              {copyStatus === "error" && "コピーできませんでした。手動で選択してコピーしてください"}
+              {copyStatus === "ok" && t.copyOk}
+              {copyStatus === "error" && t.copyError}
             </p>
           </div>
           <div className="flex justify-between gap-2">
-            <Button onClick={() => goTo("select")}>戻って修正</Button>
-            <Button onClick={() => setIsConfirmingReset(true)}>最初から</Button>
+            <Button onClick={() => goTo("select")}>{t.backToSelect}</Button>
+            <Button onClick={() => setIsConfirmingReset(true)}>{t.reset}</Button>
           </div>
           {isConfirmingReset && (
             <ConfirmDialog
-              title="最初からやり直しますか？"
-              message="原文と対応表が消えます。この操作は元に戻せません。"
-              confirmLabel="消して最初から"
+              title={t.resetTitle}
+              message={t.resetMessage}
+              confirmLabel={t.resetConfirm}
+              cancelLabel={t.cancel}
               onConfirm={handleReset}
               onCancel={() => setIsConfirmingReset(false)}
             />

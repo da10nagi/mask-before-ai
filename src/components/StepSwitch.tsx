@@ -1,10 +1,6 @@
 export type Phase = "input" | "select" | "result";
 
-const STEPS: { phase: Phase; label: string }[] = [
-  { phase: "input", label: "入力" },
-  { phase: "select", label: "マスク" },
-  { phase: "result", label: "結果" },
-];
+const STEPS: Phase[] = ["input", "select", "result"];
 
 // Tailwindがクラス名を検出できるように、省略せずに書く
 const PILL_POSITION: Record<Phase, string> = {
@@ -15,15 +11,18 @@ const PILL_POSITION: Record<Phase, string> = {
 
 type StepSwitchProps = {
   phase: Phase;
+  label: string;
+  stepLabels: Record<Phase, string>;
   onBack: (phase: Phase) => void;
 };
 
 // 現在のステップを示すスイッチ。押して移動できるのは戻る方向だけ
-export function StepSwitch({ phase, onBack }: StepSwitchProps) {
-  const currentIndex = STEPS.findIndex((step) => step.phase === phase);
+// 枠線を内側の影で描き、現在地のピルを重ねて隙間をなくす
+export function StepSwitch({ phase, label, stepLabels, onBack }: StepSwitchProps) {
+  const currentIndex = STEPS.indexOf(phase);
 
   return (
-    <nav aria-label="ステップ" className="w-full rounded-full border border-black p-1">
+    <nav aria-label={label} className="w-full rounded-full inset-ring inset-ring-black">
       <div className="relative grid grid-cols-3">
         <span
           aria-hidden="true"
@@ -31,12 +30,12 @@ export function StepSwitch({ phase, onBack }: StepSwitchProps) {
         />
         {STEPS.map((step, index) => (
           <button
-            key={step.phase}
+            key={step}
             type="button"
-            onClick={() => onBack(step.phase)}
+            onClick={() => onBack(step)}
             disabled={index >= currentIndex}
             aria-current={index === currentIndex ? "step" : undefined}
-            className={`relative rounded-full py-1.5 text-sm transition-colors duration-300 ${
+            className={`relative rounded-full py-2.5 text-sm transition-colors duration-300 ${
               index === currentIndex
                 ? "font-bold text-white"
                 : index < currentIndex
@@ -44,7 +43,7 @@ export function StepSwitch({ phase, onBack }: StepSwitchProps) {
                   : "cursor-not-allowed text-gray-400"
             }`}
           >
-            {step.label}
+            {stepLabels[step]}
           </button>
         ))}
       </div>
