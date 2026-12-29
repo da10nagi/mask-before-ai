@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isCrossing, maskText, splitByOriginals } from "./mask";
+import { isCrossing, maskText, restoreText, splitByOriginals, splitByPlaceholders } from "./mask";
 
 describe("原文の置換方法", () => {
     const entries = [
@@ -59,6 +59,48 @@ describe("登録済みの部分の分割", () => {
 
     it("対応表が空なら全体が未登録になる", () => {
         expect(splitByOriginals("晴れ", [])).toEqual([{ text: "晴れ", masked: false }]);
+    });
+});
+
+describe("AIの回答の復元", () => {
+    const entries = [
+        { placeholder: "[PERSON_1]", original: "山田太郎", type: "PERSON" as const },
+        { placeholder: "[COMPANY_1]", original: "株式会社青空", type: "COMPANY" as const },
+    ];
+
+    it("プレースホルダが原文に戻る", () => {
+        expect(restoreText("[COMPANY_1]の[PERSON_1]様", entries)).toBe("株式会社青空の山田太郎様");
+    });
+
+    it("同じプレースホルダが複数回出てきても全部戻る", () => {
+        expect(restoreText("[PERSON_1]と[PERSON_1]\n[PERSON_1]", entries))
+        .toBe("山田太郎と山田太郎\n山田太郎");
+    });
+
+    it("対応表にないプレースホルダはそのまま残る", () => {
+        // [PERSON_1] と前方が同じ番号も、別のプレースホルダとして扱う
+        expect(restoreText("[PERSON_1]と[PERSON_9]と[PERSON_10]", entries))
+        .toBe("山田太郎と[PERSON_9]と[PERSON_10]");
+    });
+
+    it("対応表が空なら入力がそのまま返る", () => {
+        expect(restoreText("[PERSON_1]さん、こんにちは", [])).toBe("[PERSON_1]さん、こんにちは");
+        expect(restoreText("", [])).toBe("");
+    });
+
+    it("原文にプレースホルダや置換の特殊文字と同じ文字があっても壊れない", () => {
+        expect(restoreText("[OTHER_1]と[PERSON_1]", [
+            ...entries,
+            { placeholder: "[OTHER_1]", original: "$&[PERSON_1]", type: "OTHER" },
+        ])).toBe("$&[PERSON_1]と山田太郎");
+    });
+
+    it("復元した部分と、戻せなかった部分を分ける", () => {
+        expect(splitByPlaceholders("[PERSON_1]と[PERSON_9]", entries)).toEqual([
+            { text: "山田太郎", kind: "restored" },
+            { text: "と", kind: "text" },
+            { text: "[PERSON_9]", kind: "unknown" },
+        ]);
     });
 });
 

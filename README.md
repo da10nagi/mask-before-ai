@@ -22,6 +22,7 @@ The goal is to hand text to AI safely, without losing context.
 1. Paste your text and lock it
 2. Select the parts to protect and choose a type (person, company, phone, email, address, other)
 3. Copy the masked text and paste it into any AI
+4. Paste the AI's reply back to restore the original text (until you close the page)
 
 ## Development
 

@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { Button } from "./components/Button";
 import { ConfirmDialog } from "./components/ConfirmDialog";
+import { CopyButton } from "./components/CopyButton";
 import { EntryList } from "./components/EntryList";
 import { LangSwitch } from "./components/LangSwitch";
 import { OriginalText } from "./components/OriginalText";
+import { RestoreReply } from "./components/RestoreReply";
 import { StepSwitch, type Phase } from "./components/StepSwitch";
 import { getInitialLang, saveLang } from "./lib/lang";
 import {
@@ -30,7 +32,8 @@ export default function App() {
   const [text, setText] = useState("");
   const [selectedText, setSelectedText] = useState("");
   const [entries, setEntries] = useState<MaskEntry[]>([]);
-  const [copyStatus, setCopyStatus] = useState<"ok" | "error" | null>(null);
+  // 復元画面に貼ったAIの回答
+  const [reply, setReply] = useState("");
   // 追加できなかった文字列とその理由。別の文字を選んだら表示しない
   const [rejection, setRejection] = useState<Rejection | null>(null);
   const [isConfirmingReset, setIsConfirmingReset] = useState(false);
@@ -45,11 +48,19 @@ export default function App() {
     saveLang(nextLang);
   }
 
-  // 画面を移動する。選択中の文字とコピー結果の表示は持ち越さない
+  // 画面を移動する。タブとボタンで結果が変わらないよう、移動に伴う処理はすべてここで行う
+  // 選択中の文字は持ち越さない
   function goTo(nextPhase: Phase) {
+    // 入力画面を離れるときに全角数字を半角数字に
+    if (phase === "input" && nextPhase !== "input") {
+      setText(normalizeDigits(text));
+    }
     setPhase(nextPhase);
     setSelectedText("");
-    setCopyStatus(null);
+    // マスクを直すと番号の指す原文が変わりうるので、古い回答を誤って復元しないように消す
+    if (nextPhase === "input" || nextPhase === "select") {
+      setReply("");
+    }
     setRejection(null);
   }
 
@@ -91,28 +102,12 @@ export default function App() {
     setRejection(null);
   }
 
-  // 固定時に全角数字を半角数字に
-  function handleLock() {
-    setText(normalizeDigits(text));
-    goTo("select");
-  }
-
   // 原文も対応表も消して最初の画面に戻る
   function handleReset() {
     setText("");
     setEntries([]);
     setIsConfirmingReset(false);
     goTo("input");
-  }
-
-  // マスク後の文章をクリップボードにコピーする
-  async function handleCopy() {
-    try {
-      await navigator.clipboard.writeText(maskedText);
-      setCopyStatus("ok");
-    } catch {
-      setCopyStatus("error");
-    }
   }
 
   // プレビュー用に、プレースホルダの部分だけ黒い幕をかけたように表示する
@@ -135,7 +130,7 @@ export default function App() {
           <LangSwitch lang={lang} label={t.langSwitchLabel} onChange={changeLang} />
         </div>
       </header>
-      <StepSwitch phase={phase} label={t.stepsLabel} stepLabels={t.steps} onBack={goTo} />
+      <StepSwitch phase={phase} label={t.stepsLabel} stepLabels={t.steps} onMove={goTo} />
 
       {phase === "input" && (
         <section className="flex flex-col gap-3">
@@ -143,14 +138,14 @@ export default function App() {
           <label htmlFor="original-text" className="text-sm font-bold">{t.original}</label>
           <textarea
             id="original-text"
-            className="w-full rounded-lg border-2 border-gray-300 p-3 outline-none focus:border-black"
+            className="field-sizing-content max-h-96 min-h-48 w-full rounded-lg border-2 border-gray-300 p-3 outline-none focus:border-black"
             value={text}
             onChange={(event) => setText(event.target.value)}
             placeholder={t.inputPlaceholder}
             rows={10}
           />
           <div className="flex justify-end">
-            <Button variant="primary" onClick={handleLock} disabled={!text.trim()}>{t.lock}</Button>
+            <Button variant="primary" onClick={() => goTo("select")}>{t.lock}</Button>
           </div>
         </section>
       )}
@@ -215,40 +210,43 @@ export default function App() {
       {phase === "result" && (
         <section className="flex flex-col gap-3">
           <p className="text-sm text-gray-600">
-            {maskedText === text
-              ? t.nothingMasked
-              : t.resultGuide}
+            {text && maskedText === text ? t.nothingMasked : t.resultGuide}
           </p>
           <label htmlFor="masked-text" className="text-sm font-bold">{t.masked}</label>
           <textarea
             id="masked-text"
-            className="w-full rounded-lg border-2 border-black p-3 outline-none"
+            className="field-sizing-content max-h-96 min-h-28 w-full rounded-lg border-2 border-black p-3 outline-none"
             value={maskedText}
             readOnly
-            rows={14}
+            rows={10}
           />
-          <div className="flex items-center gap-3">
-            <Button variant="primary" onClick={handleCopy}>{t.copy}</Button>
-            <p role="status" className="text-sm">
-              {copyStatus === "ok" && t.copyOk}
-              {copyStatus === "error" && t.copyError}
-            </p>
-          </div>
+          <CopyButton text={maskedText} t={t} />
           <div className="flex justify-between gap-2">
             <Button onClick={() => goTo("select")}>{t.backToSelect}</Button>
+            <Button variant="primary" onClick={() => goTo("restore")}>{t.toRestore}</Button>
+          </div>
+        </section>
+      )}
+
+      {phase === "restore" && (
+        <section className="flex flex-col gap-3">
+          <RestoreReply reply={reply} onReplyChange={setReply} entries={entries} t={t} />
+          <div className="flex justify-between gap-2">
+            <Button onClick={() => goTo("result")}>{t.backToResult}</Button>
             <Button onClick={() => setIsConfirmingReset(true)}>{t.reset}</Button>
           </div>
-          {isConfirmingReset && (
-            <ConfirmDialog
-              title={t.resetTitle}
-              message={t.resetMessage}
-              confirmLabel={t.resetConfirm}
-              cancelLabel={t.cancel}
-              onConfirm={handleReset}
-              onCancel={() => setIsConfirmingReset(false)}
-            />
-          )}
         </section>
+      )}
+
+      {isConfirmingReset && (
+        <ConfirmDialog
+          title={t.resetTitle}
+          message={t.resetMessage}
+          confirmLabel={t.resetConfirm}
+          cancelLabel={t.cancel}
+          onConfirm={handleReset}
+          onCancel={() => setIsConfirmingReset(false)}
+        />
       )}
     </main>
   );

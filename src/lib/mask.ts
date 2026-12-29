@@ -45,6 +45,34 @@ export function splitByOriginals(
     .filter((part) => part.text !== "");
 }
 
+// AIの回答を、復元した部分・対応表にないプレースホルダらしき部分・それ以外に分ける
+// 1件ずつ置換すると、復元した原文の中身まで置換されうるので、回答を分けてから一度に戻す
+export function splitByPlaceholders(
+  text: string,
+  entries: MaskEntry[]
+): { text: string; kind: "text" | "restored" | "unknown" }[] {
+  const originals = new Map(entries.map((entry) => [entry.placeholder, entry.original]));
+  return text
+    .split(/(\[[A-Z]+_\d+\])/)
+    .map((part, index) => {
+      if (index % 2 === 0) {
+        return { text: part, kind: "text" as const };
+      }
+      const original = originals.get(part);
+      return original === undefined
+        ? { text: part, kind: "unknown" as const }
+        : { text: original, kind: "restored" as const };
+    })
+    .filter((part) => part.text !== "");
+}
+
+// 復元の関数。対応表にないプレースホルダはそのまま残す
+export function restoreText(text: string, entries: MaskEntry[]): string {
+  return splitByPlaceholders(text, entries)
+    .map((part) => part.text)
+    .join("");
+}
+
 // 原文の中で2つの文字列が交差する（一部だけ重なる）箇所があるか
 // 片方がもう片方に収まる重なりは、長い順の置換で壊れないので交差とみなさない
 export function isCrossing(text: string, a: string, b: string): boolean {

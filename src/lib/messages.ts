@@ -6,7 +6,7 @@ const ja = {
   langSwitchLabel: "表示言語",
   // ステップ表示
   stepsLabel: "ステップ",
-  steps: { input: "入力", select: "マスク", result: "結果" },
+  steps: { input: "入力", select: "マスク", result: "結果", restore: "復元" },
   // 入力画面
   inputGuide: "AIに送りたい文章を貼って、固定してください。",
   original: "原文",
@@ -43,7 +43,16 @@ const ja = {
   copyOk: "コピーしました",
   copyError: "コピーできませんでした。手動で選択してコピーしてください",
   backToSelect: "戻って修正",
+  toRestore: "復元に進む",
   reset: "最初から",
+  // 復元画面
+  restoreGuide: "AIの回答を貼ると、隠した部分が原文に戻ります。",
+  reply: "AIの回答を貼り付け",
+  replyPlaceholder: "AIの回答をここに貼ってください",
+  restored: "復元結果",
+  notRestored: (placeholders: string) =>
+    `対応表にないため戻せませんでした: ${placeholders}（AIが書き換えた可能性があります）`,
+  backToResult: "結果に戻る",
   // 確認ダイアログ
   resetTitle: "最初からやり直しますか？",
   resetMessage: "原文と対応表が消えます。この操作は元に戻せません。",
@@ -57,7 +66,7 @@ export type Messages = typeof ja;
 const en: Messages = {
   langSwitchLabel: "Language",
   stepsLabel: "Steps",
-  steps: { input: "Input", select: "Mask", result: "Result" },
+  steps: { input: "Input", select: "Mask", result: "Result", restore: "Restore" },
   inputGuide: "Paste the text you want to send to AI, then lock it.",
   original: "Original",
   inputPlaceholder: "Paste your text here",
@@ -91,7 +100,15 @@ const en: Messages = {
   copyOk: "Copied",
   copyError: "Couldn't copy. Please select the text and copy it manually.",
   backToSelect: "Back to masking",
+  toRestore: "Go to restore",
   reset: "Start over",
+  restoreGuide: "Paste the AI's reply to bring back the original text.",
+  reply: "Paste the AI's reply",
+  replyPlaceholder: "Paste the reply here",
+  restored: "Restored text",
+  notRestored: (placeholders) =>
+    `Couldn't restore: ${placeholders} (not in your masked items; the AI may have changed it)`,
+  backToResult: "Back to result",
   resetTitle: "Start over?",
   resetMessage: "Your text and all masked items will be cleared. This can't be undone.",
   resetConfirm: "Clear all",
