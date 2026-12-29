@@ -1,4 +1,4 @@
-# mask-before-ai
+# veil
 
 Mask personal information before sending it to AI.
 Runs entirely in your browser — no server, no uploads.
