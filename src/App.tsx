@@ -15,7 +15,7 @@ import {
 } from "./lib/mask";
 import { messages, type Lang } from "./lib/messages";
 
-const MASK_TYPES: MaskType[] = ["PERSON", "PHONE", "EMAIL", "ADDRESS", "OTHER"];
+const MASK_TYPES: MaskType[] = ["PERSON", "COMPANY", "PHONE", "EMAIL", "ADDRESS", "OTHER"];
 
 // 追加できなかった理由。表示中に言語を切り替えても追従するよう、文言ではなく種類で持つ
 type Rejection = { original: string } & (

@@ -20,7 +20,7 @@ The goal is to hand text to AI safely, without losing context.
 ## Usage
 
 1. Paste your text and lock it
-2. Select the parts to protect and choose a type (person, phone, email, address, other)
+2. Select the parts to protect and choose a type (person, company, phone, email, address, other)
 3. Copy the masked text and paste it into any AI
 
 ## Development

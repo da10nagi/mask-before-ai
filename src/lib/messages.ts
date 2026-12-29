@@ -18,6 +18,7 @@ const ja = {
   nothingSelected: "なし",
   types: {
     PERSON: "人名",
+    COMPANY: "会社",
     PHONE: "電話",
     EMAIL: "メール",
     ADDRESS: "住所",
@@ -66,6 +67,7 @@ const en: Messages = {
   nothingSelected: "none",
   types: {
     PERSON: "Person",
+    COMPANY: "Company",
     PHONE: "Phone",
     EMAIL: "Email",
     ADDRESS: "Address",

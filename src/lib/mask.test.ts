@@ -37,6 +37,13 @@ describe("原文の置換方法", () => {
             { placeholder: "[OTHER_2]", original: "PERSON", type: "OTHER" },
         ])).toBe("[PHONE_1]と[OTHER_1]と[OTHER_2]と[PERSON_1]");
     });
+
+    it("会社は[COMPANY_1]の形式で置き換わる", () => {
+        expect(maskText("株式会社青空の山田太郎さん", [
+            ...entries,
+            { placeholder: "[COMPANY_1]", original: "株式会社青空", type: "COMPANY" },
+        ])).toBe("[COMPANY_1]の[PERSON_1]さん");
+    });
 });
 
 describe("登録済みの部分の分割", () => {

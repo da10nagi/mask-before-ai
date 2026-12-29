@@ -1,4 +1,4 @@
-export type MaskType = "PERSON" | "PHONE" | "EMAIL" | "ADDRESS" | "OTHER";
+export type MaskType = "PERSON" | "COMPANY" | "PHONE" | "EMAIL" | "ADDRESS" | "OTHER";
 
 export type MaskEntry = {
     placeholder: string;
