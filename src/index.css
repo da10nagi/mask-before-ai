@@ -1,1 +1,19 @@
 @import "tailwindcss";
+
+/* スクロールバーの有無で画面が横にずれると、ドラッグ中の選択もずれるので、幅を常に確保する */
+html {
+  scrollbar-gutter: stable;
+}
+
+/* 選択範囲とフォーカス枠も、ブラウザ標準の青ではなく黒白灰色にする */
+@layer base {
+  ::selection {
+    background-color: var(--color-gray-400);
+    color: var(--color-black);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-black);
+    outline-offset: 2px;
+  }
+}

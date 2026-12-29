@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { maskText } from "./mask";
+import { isCrossing, maskText, splitByOriginals } from "./mask";
 
 describe("原文の置換方法", () => {
     const entries = [
@@ -28,5 +28,58 @@ describe("原文の置換方法", () => {
     it("「山田」と「山田太郎」が両方あるとき、長い方を先に置き換えて壊れない", () => {
         expect(maskText("山田太郎さんと山田さんが話した", entries))
         .toBe("[PERSON_1]さんと[PERSON_2]さんが話した");
+    });
+
+    it("プレースホルダの中身と同じ文字を登録しても、プレースホルダは壊れない", () => {
+        expect(maskText("090-8989-0909と1とPERSONと山田太郎", [
+            ...entries,
+            { placeholder: "[OTHER_1]", original: "1", type: "OTHER" },
+            { placeholder: "[OTHER_2]", original: "PERSON", type: "OTHER" },
+        ])).toBe("[PHONE_1]と[OTHER_1]と[OTHER_2]と[PERSON_1]");
+    });
+});
+
+describe("登録済みの部分の分割", () => {
+    it("すべての出現箇所を登録済みとして分ける", () => {
+        const entries = [{ placeholder: "[OTHER_1]", original: "A(1)", type: "OTHER" as const }];
+        expect(splitByOriginals("A(1)とA(1)\n終", entries)).toEqual([
+            { text: "A(1)", masked: true },
+            { text: "と", masked: false },
+            { text: "A(1)", masked: true },
+            { text: "\n終", masked: false },
+        ]);
+    });
+
+    it("対応表が空なら全体が未登録になる", () => {
+        expect(splitByOriginals("晴れ", [])).toEqual([{ text: "晴れ", masked: false }]);
+    });
+});
+
+describe("交差の判定", () => {
+    const text = "山田太郎さんと佐藤さん";
+
+    it("山田太郎と山田を両方登録できる", () => {
+        const names = "山田太郎とか山田花子とかいう山田という苗字は";
+        expect(isCrossing(names, "山田太郎", "山田")).toBe(false);
+        expect(isCrossing(names, "山田", "山田太郎")).toBe(false);
+        expect(maskText(names, [
+            { placeholder: "[PERSON_1]", original: "山田太郎", type: "PERSON" },
+            { placeholder: "[PERSON_2]", original: "山田花子", type: "PERSON" },
+            { placeholder: "[PERSON_3]", original: "山田", type: "PERSON" },
+        ])).toBe("[PERSON_1]とか[PERSON_2]とかいう[PERSON_3]という苗字は");
+    });
+
+    it("原文の中で一部だけ重なると交差する", () => {
+        expect(isCrossing(text, "山田", "田太郎")).toBe(true);
+        expect(isCrossing(text, "田太郎", "山田")).toBe(true);
+    });
+
+    it("包含関係でも、別の箇所で一部だけ重なれば交差する", () => {
+        expect(isCrossing("山田山田", "山田", "田山田")).toBe(true);
+    });
+
+    it("離れていれば交差しない", () => {
+        expect(isCrossing(text, "山田", "佐藤")).toBe(false);
+        expect(isCrossing(text, "山田", "太郎")).toBe(false);
     });
 });
